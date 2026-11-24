@@ -58,7 +58,7 @@ def main(args):
         # Master loop over all of the file chunks
         masterSpectra = np.zeros((nChunks, nAnt, nchannels), np.float32)
         
-        tInt, tStart, data = idf.read(0.0)
+        tInt, tStart, data = idf.read()
         masterSpectra = np.abs(data)**2
         masterSpectra = masterSpectra.transpose(2,0,1)
         
@@ -167,5 +167,7 @@ if __name__ == "__main__":
                         help='name of SSMIF file to use for mappings')
     parser.add_argument('-q', '--quiet', dest='verbose', action='store_false', 
                         help='run %(prog)s in silent mode')
+    parser.add_argument('-f', '--force', action='store_true',
+                        help='force the conversion even if the output already exists')
     args = parser.parse_args()
     main(args)
