@@ -8,6 +8,7 @@ import argparse
 
 from lsl.common.stations import parse_ssmif
 from lsl.reader.ldp import TBXFile
+from lsl.imaging.utils import CorrelatedData
 
 
 _srcs = ["CygA,f|J,19:59:28.30,+40:44:02.0,1"]
@@ -40,11 +41,17 @@ def main(args):
     
     for filename in filenames:
         ## Find the target azimuth/altitude to use
-        idf = TBXFile(filename)
-        tStart = idf.get_info('start_time').datetime
-        freqs = idf.get_info('freq1')
-        idf.close()
-        
+        if filename.endswith('.FITS_1'):
+            idi = CorrelatedData(filename)
+            tStart = idi.date_obs
+            freqs = idi.freq
+            idi.close()
+        else:
+            idf = TBXFile(filename)
+            tStart = idf.get_info('start_time').datetime
+            freqs = idf.get_info('freq1')
+            idf.close()
+            
         obs.date = tStart.strftime("%Y/%m/%d %H:%M:%S")
         cyg.compute(obs)
         lst = obs.sidereal_time() * 12/math.pi
@@ -59,7 +66,7 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description="given an SSMIF and a collection of TBX files, figure out which are useful for calibrating the station",
+        description="given an SSMIF and a collection of TBX or FITS-IDI files, figure out which are useful for calibrating the station",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
         )
     parser.add_argument('ssmif', type=str,
