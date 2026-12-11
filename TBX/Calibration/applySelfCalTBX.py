@@ -53,6 +53,9 @@ def main(args):
     # Pull out something reasonable
     toWork = np.where((freq>=args.lower) & (freq<=args.upper))[0]
     
+    # Apply the Sun factor up front
+    simVis.SOURCES['Sun']._jys *= args.sun_factor
+    
     print("Reading in FITS IDI data")
     nSets = idi.total_baseline_count // (nStand*(nStand+1)//2)
     for set in range(1, nSets+1):
@@ -96,7 +99,6 @@ def main(args):
         
         # Build the simulated visibilities
         print("Building Model")
-        simVis.SOURCES['Sun']._jys *= args.sun_factor
         simDict = simVis.build_sim_data(aa, simVis.SOURCES, jd=[jdList[0],], pols=pols, baselines=bls)
         
         print("Running self cal.")
