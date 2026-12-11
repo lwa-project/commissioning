@@ -74,7 +74,15 @@ def main(args):
             mad = np.median(np.abs(pwr-med), axis=0)
             flg = (np.abs(pwr[:,0,:]-med[0,:]) > 5*mad[0,:]*1.4826).mean(axis=1) * 0.5 \
                 + (np.abs(pwr[:,1,:]-med[1,:]) > 5*mad[1,:]*1.4826).mean(axis=1) * 0.5
-            bad = np.where(flg > 0.3)[0]
+                
+            # But first, compute antenna distance so we can deal out outriggers
+            dist = np.array([np.sqrt((a.pos**2).sum())*0.299792 for a in aa.ants])
+            dist = dist[[b[0] for b in autoDict.baselines]]
+            if not args.keep_outriggers:
+                ## Don't care about outriggers?  Zero out all of the distances
+                dist *= 0.0
+                
+            bad = np.where((flg > 0.3) & (dist <= 200))[0]
             if len(bad):
                 print(f"Flagging {len(bad)} antennas based off auto-correlations:")
                 for b in bad:
@@ -269,6 +277,8 @@ if __name__ == "__main__":
                         help='highest frequency to consider in MHz')
     parser.add_argument('-f', '--filter-autos', action='store_true',
                         help='filter based on the auto-correlation to remove data and weird stands')
+    parser.add_argument('-k', '--keep-outriggers', action='store_true',
+                        help='exempt outriggers (>200 m from the center) from -f/--filter-autos')
     parser.add_argument('-m', '--min-uv-dist', type=aph.positive_or_zero_float, default=14.0,
                         help='minimum baseline (u,v) length to use in wavelengths')
     parser.add_argument('-s', '--sun-factor', type=aph.positive_or_zero_float, default=1.0,
