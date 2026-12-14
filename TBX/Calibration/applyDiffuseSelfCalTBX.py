@@ -15,6 +15,7 @@ from lsl.statistics.robust import *
 from lsl.correlator import uvutils
 from lsl.writer.fitsidi import NUMERIC_STOKES
 from lsl.misc import parser as aph
+from lsl.common.header import BoxHeader
 
 from lsl.skymap import SkyMapLFSM, ProjectedSkyMap
 from lsl.imaging import utils, selfcal, overlay
@@ -127,39 +128,29 @@ def main(args):
         outname = os.path.splitext(outname)[0]
         outname = "%s.sc" % outname
         with open(outname, 'w') as fh:
-            fh.write("################################\n")
-            fh.write("#                              #\n")
-            fh.write("# Settings:                    #\n")
-            fh.write("#  Method: diffuse             #\n")
-            fh.write(f"#  Ref Ant: {args.reference:4d}               #\n")
-            fh.write(f"#  Lower: {args.lower/1e6:5.1f} MHz            #\n")
-            fh.write(f"#  Upper: {args.upper/1e6:5.1f} MHz            #\n")
-            fh.write(f"#  Filtering: {str(args.filter_autos):5s}            #\n")
-            fh.write(f"#  Max (u,v): {args.max_uv_dist:4.1f} lambda      #\n")
-            fh.write(f"#  Max Iters: {args.max_iterations:3d}              #\n")
-            fh.write(f"#  Delay Cutoff: {args.delay_cutoff:4.2f} ns       #\n")
-            fh.write(f"#  Inv Eps: {args.inv_epsilon:5.2f}              #\n")
-            fh.write("#                              #\n")
-            fh.write(f"#  Converged XX: {str(convXX):5s}         #\n")
-            fh.write(f"#  Converged YY: {str(convYY):5s}         #\n")
-            fh.write("#                              #\n")
-            fh.write("################################\n")
-            fh.write("#                              #\n")
-            fh.write("# Columns:                     #\n")
-            fh.write("# 1) Stand number              #\n")
-            fh.write("# 2) X pol. amplitude          #\n")
-            fh.write("# 3) X pol. delay (ns)         #\n")
-            fh.write("# 4) Y pol. amplitude          #\n")
-            fh.write("# 5) Y pol. delay (ns)         #\n")
-            fh.write("#                              #\n")
-            fh.write("################################\n")
-            if args.filter_autos:
-                fh.write("#                              #\n")
-                fh.write("# Filtered Stands:             #\n")
-                for b in bad:
-                    fh.write(f"#  Stand {idi.stands[autoDict.baselines[b][0]]:3d}                   #\n")
-                fh.write("#                              #\n")
-                fh.write("################################\n")
+            h = BoxHeader()
+            with h.section('Settings'):
+                h.key_value('Method', 'diffuse')
+                h.key_value('Ref Ant', args.reference)
+                h.key_value('Lower', f"{args.lower/1e6:.1f} MHz")
+                h.key_value('Upper', f"{args.upper/1e6:.1f} MHz")
+                h.key_value('Max (u,v)', f"{args.max_uv_dist:.1f} lambda")
+                h.key_value('Max Iters', args.max_iterations)
+                h.key_value('Delay Cutoff', f"{args.delay_cutoff:.2f} ns")
+                h.key_value('Inverse Eps', args.inv_epsilon)
+            h.blank()
+            h.key_value('Converged XX', convXX)
+            h.key_value('Converged YY', convYY)
+            h.blank()
+            h.columns(['Stand number', 'X pol amplitude', 'X pol delay',
+                                       'Y pol amplitude', 'Y pol delay'],
+                      column_units=['', '', 'ns', '', 'ns'])
+            if args.filter_autos and len(bad):
+                h.blank()
+                with h.section('Filtered Stands'):
+                    for b in bad:
+                        h.line(f"Stand {idi.stands[autoDict.baselines[b][0]]}")
+            h.write(fh)
             for i in range(delaysXX.size):
                 fh.write("%3i  %.6g  %.6g  %.6g  %.6g\n" % (idi.stands[i], 1.0, delaysXX[i], 1.0, delaysYY[i]))
                 

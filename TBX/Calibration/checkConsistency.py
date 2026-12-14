@@ -9,6 +9,7 @@ from lsl.imaging import utils
 from lsl.astro import DJD_OFFSET
 from lsl.statistics import robust
 from lsl.misc import parser as aph
+from lsl.common.header import BoxHeader, parse_header
 
 from matplotlib import pyplot as plt
 
@@ -16,44 +17,19 @@ from matplotlib import pyplot as plt
 def parse_sc_header(filename):
     """
     Function to parse the text header from a .sc file and return a dictionary
-    of its contents.
+    of its "Settings" section plus any top-level values, e.g., "Converged XX".
     """
-    
-    header = {}
-    
-    in_settings = False
+
     with open(filename, 'r') as fh:
-        for line in fh:
-            line = line.strip()
-            if line.find('Settings:') != -1:
-                in_settings = True
-                continue
-            elif line.find('Columns:') != -1:
-                in_settings = False
-                break
-                
-            if line.startswith('#') and in_settings:
-                try:
-                    key, value = line.split(':', 1)
-                    key = key.split(None, 1)[-1]
-                    value = value.rsplit(None, 1)[0]
-                    value = value.strip()
-                    if value == 'True':
-                        value = True
-                    elif value == 'False':
-                        value = False
-                    else:
-                        try:
-                            value = int(value, 10)
-                        except ValueError:
-                            try:
-                                value = float(value)
-                            except ValueError:
-                                pass
-                    header[key] = value
-                except ValueError as e:
-                    pass
-                    
+        full = parse_header(fh.read())
+    header = dict(full.get('Settings', {}))
+    header.update({k: v for k,v in full.items() if not isinstance(v, dict)})
+
+    # Older .sc files have "True"/"False" rather than JSON booleans
+    for key,value in header.items():
+        if value in ('True', 'False'):
+            header[key] = (value == 'True')
+
     return header
 
 
@@ -159,25 +135,16 @@ def main(args):
     
     # Merge the delays together
     with open(args.output, 'w') as fh:
-        fh.write("################################\n")
-        fh.write("#                              #\n")
-        fh.write("# Settings:                    #\n")
-        fh.write(f"#  File Count: {len(filenames):4d}            #\n")
-        fh.write(f"#  Max Valid Delay: {args.max_delay:6.2f} ns #\n")
-        fh.write(f"#  Converged Only: {str(args.only_converged):5s}       #\n")
-        fh.write("#                              #\n")
-        fh.write("################################\n")
-        fh.write("#                              #\n")
-        fh.write("# Columns:                     #\n")
-        fh.write("# 1) Stand number              #\n")
-        fh.write("# 2) Zero                      #\n")
-        fh.write("# 3) X pol. delay (ns)         #\n")
-        fh.write("# 4) X pol. delay RMS (ns)     #\n")
-        fh.write("# 5) Zero                      #\n")
-        fh.write("# 6) Y pol. delay (ns)         #\n")
-        fh.write("# 7) Y pol. delay RMS (ns)     #\n")
-        fh.write("#                              #\n")
-        fh.write("################################\n")
+        h = BoxHeader()
+        with h.section('Settings'):
+            h.key_value('File Count', len(filenames))
+            h.key_value('Max Valid Delay', f"{args.max_delay:.2f} ns")
+            h.key_value('Converged Only', args.only_converged)
+        h.blank()
+        h.columns(['Stand number', 'Zero', 'X pol delay', 'X pol delay RMS',
+                                   'Zero', 'Y pol delay', 'Y pol delay RMS'],
+                  column_units=['', '', 'ns', 'ns', '', 'ns', 'ns'])
+        h.write(fh)
         for stand in order:
             try:
                 delayX = robust.mean( delaysX[stand] - msX)

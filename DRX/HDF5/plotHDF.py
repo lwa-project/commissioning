@@ -26,6 +26,7 @@ from astropy.time import Time as AstroTime
 import lsl
 from lsl.common import ndp
 from lsl.common import stations
+from lsl.common.header import BoxHeader
 from lsl.reader.drx import FILTER_CODES
 from lsl.misc.mathutils import to_dB, from_dB
 from lsl.statistics import robust
@@ -1367,8 +1368,6 @@ class Waterfall_GUI(object):
                 print("Saving to '%s'" % outname)
 
                 fn = os.path.basename(self.filename)
-                if len(fn) > 33:
-                    fn = fn[:30]+"..."
                 if self.linear:
                     tun = self.index // 4 + 1
                     ind = self.index % 4
@@ -1403,35 +1402,31 @@ class Waterfall_GUI(object):
                 rbwu = self.rbwUnit
 
                 fh = open(outname, 'w')
-                fh.write("#############################################\n")
-                fh.write("#                                           #\n")
-                fh.write("# Input: %-33s  #\n" % fn)
-                fh.write("#                                           #\n")
-                fh.write("# Beam: %-2i                                  #\n" % beam)
-                fh.write("# RA: %-13s                         #\n" % ra)
-                fh.write("# Dec: %-13s                        #\n" % dec)
-                fh.write("# Observing Mode: %-10s                #\n" % mode)
-                fh.write("# Sample Rate: %-11.4f                  #\n" % srate)
-                fh.write("# Sample Rate Units: %-10s             #\n" % sunit)
-                fh.write("#                                           #\n")
-                fh.write("# Tuning: %-1i                                 #\n" % tun)
-                fh.write("# Polarization: %-6s                      #\n" % pol)
-                fh.write("# Date/Time: %-26s     #\n" % dt)
-                fh.write("# Channel Count: %-10i                 #\n" % freq.size)
-                fh.write("# Resolution Bandwidth: %-12.6f        #\n" % rbw)
-                fh.write("# Resolution Bandwidth Units: %-10s    #\n" % rbwu)
-                fh.write("# Integration Time: %-12.6f            #\n" % tInt)
-                fh.write("# Integration Time Units: %-10s        #\n" % "s")
-                fh.write("# Aggregated File: %-5s                    #\n" % isAggregate)
-                fh.write("#                                           #\n")
-                fh.write("# Bandpass Applied: %-5s                   #\n" % self.bandpass)
-                fh.write("#                                           #\n")
-                fh.write("# Columns:                                  #\n")
-                fh.write("#  1. Frequency [Hz]                        #\n")
-                fh.write("#  2. Power Spectral Desity [arb. - linear] #\n")
-                fh.write("#  3. Masked Channel                        #\n")
-                fh.write("#                                           #\n")
-                fh.write("#############################################\n")
+                h = BoxHeader()
+                h.key_value('Input', fn)
+                h.blank()
+                h.key_value('Beam', int(beam))
+                h.key_value('RA', str(ra))
+                h.key_value('Dec', str(dec))
+                h.key_value('Observing Mode', str(mode))
+                h.key_value('Sample Rate', round(float(srate), 4))
+                h.key_value('Sample Rate Units', sunit)
+                h.blank()
+                h.key_value('Tuning', int(tun))
+                h.key_value('Polarization', pol)
+                h.key_value('Date/Time', str(dt))
+                h.key_value('Channel Count', int(freq.size))
+                h.key_value('Resolution Bandwidth', round(float(rbw), 6))
+                h.key_value('Resolution Bandwidth Units', str(rbwu))
+                h.key_value('Integration Time', round(float(tInt), 6))
+                h.key_value('Integration Time Units', 's')
+                h.key_value('Aggregated File', bool(isAggregate))
+                h.blank()
+                h.key_value('Bandpass Applied', bool(self.bandpass))
+                h.blank()
+                h.columns(['Frequency', 'Power Spectral Density', 'Masked Channel'],
+                          column_units=['Hz', 'arb. - linear', ''])
+                h.write(fh)
                 for i in range(freq.size):
                     fh.write("%13.5f  %13.6f  %13s\n" % (freq[i], spec.data[self.index,dataY,i], spec.mask[self.index,dataY,i]))
                 fh.close()

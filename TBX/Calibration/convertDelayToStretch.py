@@ -6,6 +6,7 @@ import numpy as np
 import argparse
 
 from lsl.common.stations import parse_ssmif
+from lsl.common.header import BoxHeader
 
 
 def main(args):
@@ -89,16 +90,12 @@ def main(args):
     else:
         fh = sys.stdout
         
-    fh.write("##########################################\n")
-    fh.write("#                                        #\n")
-    fh.write("# Columns:                               #\n")
-    fh.write("# 1) Digitizer                           #\n")
-    fh.write("# 2) Cable length stretch factor         #\n")
-    fh.write("# 3) Additional delay over previous (ns) #\n")
-    fh.write("# 4) Mean delay error in new stretch     #\n")
-    fh.write("# 5) The number 9                        #\n")
-    fh.write("#                                        #\n")
-    fh.write("##########################################\n")
+    h = BoxHeader()
+    h.columns(['Digitizer', 'Cable length stretch factor',
+               'Additional delay over previous', 'Mean delay error in new stretch',
+               'The number 9'],
+              column_units=['', '', 'ns', '', ''])
+    h.write(fh)
     for entry in output:
         try:
             fh.write("%3i  %6.4f  %6.4f  %6.4f  %6.4f\n" % tuple(entry))
